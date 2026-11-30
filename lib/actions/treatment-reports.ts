@@ -48,19 +48,17 @@ export async function createTreatmentReport(formData: FormData) {
   const notas = formData.get('notas') as string | null
   const from_horse = formData.get('from_horse') as string | null
 
-  // Validar que la fecha no sea más de 72 horas atrás
+  // Validar fecha en hora de Puerto Rico: no futura y no más de 72 h después del
+  // día de tratamiento (contadas desde las 11:59 pm en PR). La hora no cuenta.
   if (fecha_tratamiento) {
-    const fechaTratamientoDate = new Date(fecha_tratamiento)
-    const ahora = new Date()
-    const diferenciaMilisegundos = ahora.getTime() - fechaTratamientoDate.getTime()
-    const diferenciasHoras = diferenciaMilisegundos / (1000 * 60 * 60)
-
-    if (diferenciasHoras > 72) {
-      throw new Error('La fecha del tratamiento no puede ser más de 72 horas atrás')
-    }
-
-    if (fechaTratamientoDate > ahora) {
+    const hoyPR = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Puerto_Rico' })
+    const fechaDia = fecha_tratamiento.slice(0, 10)
+    if (fechaDia > hoyPR) {
       throw new Error('La fecha del tratamiento no puede ser en el futuro')
+    }
+    const limite = new Date(`${fechaDia}T23:59:59-04:00`).getTime() + 72 * 60 * 60 * 1000
+    if (Date.now() > limite) {
+      throw new Error('La fecha del tratamiento no puede ser más de 72 horas atrás')
     }
   }
 
