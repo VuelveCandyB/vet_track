@@ -22,7 +22,8 @@ function todayPR(): string {
 }
 
 // Reglas de fechas (registro retroactivo, solo hasta hoy):
-// - Dosis única: no más de 72 horas atrás y no en el futuro.
+// - Dosis única: no más de 72 horas después del día de tratamiento (contadas desde
+//   las 11:59 pm en Puerto Rico) y no en el futuro. La hora no cuenta para esta regla.
 // - Tratamiento diario (hasta_cuando): el fin no puede ser posterior a hoy,
 //   y el curso no puede pasar de MAX_COURSE_DAYS días (incluyendo inicio y fin).
 function validateTreatmentDates(fecha: string, medications: MedicationRow[]) {
@@ -46,17 +47,14 @@ function validateTreatmentDates(fecha: string, medications: MedicationRow[]) {
   }
 
   if (fecha) {
-    const fechaTratamientoDate = new Date(fecha)
-    const ahora = new Date()
-    const diferenciaMilisegundos = ahora.getTime() - fechaTratamientoDate.getTime()
-    const diferenciasHoras = diferenciaMilisegundos / (1000 * 60 * 60)
-
-    if (diferenciasHoras > 72) {
-      throw new Error('La fecha del tratamiento no puede ser más de 72 horas atrás')
-    }
-
-    if (fechaTratamientoDate > ahora) {
+    const fechaDia = fecha.slice(0, 10)
+    if (fechaDia > todayPR()) {
       throw new Error('La fecha del tratamiento no puede ser en el futuro')
+    }
+    // Límite: 72 h después de las 11:59 pm del día de tratamiento, en hora de Puerto Rico (UTC-4 todo el año).
+    const limite = new Date(`${fechaDia}T23:59:59-04:00`).getTime() + 72 * 60 * 60 * 1000
+    if (Date.now() > limite) {
+      throw new Error('La fecha del tratamiento no puede ser más de 72 horas atrás')
     }
   }
 }
