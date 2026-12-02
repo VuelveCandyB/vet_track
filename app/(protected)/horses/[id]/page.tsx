@@ -283,7 +283,7 @@ export default async function HorseDetailPage({
       />
 
       {/* Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-5" style={{ height: 'calc(100vh - 250px)' }}>
+      <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-5 lg:h-[calc(100vh-250px)]">
 
         {/* Left panel */}
         <div className="space-y-4">
