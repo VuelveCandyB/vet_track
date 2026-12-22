@@ -66,6 +66,7 @@ export default async function EuthanasiaReportPage({
           <div className="flex gap-2">
             <Link href="/reports/medications"><Button size="sm" style={{ background: PALETTE.primary.green, color: '#FFFFFF' }}>Medicaciones</Button></Link>
             <Link href="/reports/vetlist"><Button size="sm" style={{ background: PALETTE.primary.green, color: '#FFFFFF' }}>Vetlist</Button></Link>
+            <Link href="/reports/muertes"><Button size="sm" style={{ background: PALETTE.primary.green, color: '#FFFFFF' }}>Muertes</Button></Link>
           </div>
         )}
       </div>

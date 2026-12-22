@@ -3,7 +3,7 @@
 // Levels: 'view' < 'full' < 'special'
 // Admin always has full access (checked separately via isAdmin)
 
-export type Role = 'admin' | 'authorized_vet' | 'official_vet' | 'director' | 'euthanasia' | 'technician' | 'vaccinator'
+export type Role = 'admin' | 'authorized_vet' | 'official_vet' | 'director' | 'euthanasia' | 'death_registrar' | 'technician' | 'vaccinator'
 export type Level = 'view' | 'full' | 'special'
 
 export const PERMISSIONS: Record<string, Partial<Record<Role, Level>>> = {
@@ -17,6 +17,7 @@ export const PERMISSIONS: Record<string, Partial<Record<Role, Level>>> = {
     director: 'view',
     technician: 'view',
     vaccinator: 'view',
+    death_registrar: 'view',
   },
   'page.reports': {
     authorized_vet: 'view',
@@ -49,6 +50,7 @@ export const PERMISSIONS: Record<string, Partial<Record<Role, Level>>> = {
     director: 'full',
     technician: 'full',
     vaccinator: 'full',
+    death_registrar: 'full',
   },
   'horses.vetlist_modal': {
     authorized_vet: 'view',
@@ -62,6 +64,10 @@ export const PERMISSIONS: Record<string, Partial<Record<Role, Level>>> = {
   'horses.euthanasia_modal': {
     director: 'special',
     euthanasia: 'special',
+  },
+  'horses.natural_death_modal': {
+    director: 'full',
+    death_registrar: 'full',
   },
   'horses.create': {
     director: 'full',

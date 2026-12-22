@@ -100,6 +100,7 @@ export default async function MedicationsReportPage({
             <>
               <Link href="/reports/vetlist"><Button size="sm" style={{ background: PALETTE.primary.green, color: '#FFFFFF' }}>Vetlist</Button></Link>
               <Link href="/reports/euthanasia"><Button size="sm" style={{ background: PALETTE.primary.green, color: '#FFFFFF' }}>Eutanasias</Button></Link>
+              <Link href="/reports/muertes"><Button size="sm" style={{ background: PALETTE.primary.green, color: '#FFFFFF' }}>Muertes</Button></Link>
             </>
           )}
         </div>

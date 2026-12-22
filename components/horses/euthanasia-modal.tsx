@@ -20,14 +20,20 @@ interface Props {
 export default function EuthanasiaModal({ open, onClose, horseId, horseName, vetName, today }: Props) {
   const [pending, startTransition] = useTransition()
   const [fileName, setFileName] = useState('')
+  const [error, setError] = useState('')
   const formRef = useRef<HTMLFormElement>(null)
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!confirm('¿Confirmas el registro de eutanasia? Esta acción marcará al caballo como Fallecido.')) return
+    setError('')
     const formData = new FormData(formRef.current!)
     startTransition(async () => {
-      await createEuthanasia(horseId, formData)
+      const result = await createEuthanasia(horseId, formData)
+      if (result.error) {
+        setError(result.error)
+        return
+      }
       onClose()
     })
   }
@@ -73,7 +79,7 @@ export default function EuthanasiaModal({ open, onClose, horseId, horseName, vet
             <div className="col-span-2">
               <label className="flex items-center gap-3 rounded-lg px-3 py-3 cursor-pointer"
                 style={{ background: PALETTE.background.lightAlt, border: `1px solid ${PALETTE.ui.border}` }}>
-                <input type="checkbox" name="propietario_notificado"
+                <input type="checkbox" name="propietario_notificado" required
                   className="w-4 h-4 flex-shrink-0" style={{ accentColor: '#818cf8' }} />
                 <div>
                   <div className="text-sm font-medium" style={{ color: '#059669' }}>Propietario notificado y autorización obtenida</div>
@@ -108,6 +114,13 @@ export default function EuthanasiaModal({ open, onClose, horseId, horseName, vet
               Esta acción marcará al caballo como <strong>Fallecido</strong> y no podrá revertirse desde la interfaz.
             </p>
           </div>
+
+          {error && (
+            <div role="alert" className="rounded-lg px-3 py-2.5 text-sm"
+              style={{ background: PALETTE.form.errorBg, border: `1px solid ${PALETTE.status.error}`, color: '#fca5a5' }}>
+              {error}
+            </div>
+          )}
 
           <div className="flex gap-3">
             <Button type="submit" disabled={pending} className="flex-1"

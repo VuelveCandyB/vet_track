@@ -60,6 +60,7 @@ export async function can(user: User, key: string, minLevel: Level = 'view'): Pr
     official_vet: roles.includes('official_vet') ? permDef.official_vet : undefined,
     director: roles.includes('director') ? permDef.director : undefined,
     euthanasia: roles.includes('euthanasia') ? permDef.euthanasia : undefined,
+    death_registrar: roles.includes('death_registrar') ? permDef.death_registrar : undefined,
     technician: roles.includes('technician') ? permDef.technician : undefined,
     vaccinator: roles.includes('vaccinator') ? permDef.vaccinator : undefined,
   }

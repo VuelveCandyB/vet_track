@@ -75,6 +75,7 @@ export default async function VetlistReportPage({
           <div className="flex gap-2">
             <Link href="/reports/medications"><Button size="sm" style={{ background: PALETTE.primary.green, color: '#FFFFFF' }}>Medicaciones</Button></Link>
             <Link href="/reports/euthanasia"><Button size="sm" style={{ background: PALETTE.primary.green, color: '#FFFFFF' }}>Eutanasias</Button></Link>
+            <Link href="/reports/muertes"><Button size="sm" style={{ background: PALETTE.primary.green, color: '#FFFFFF' }}>Muertes</Button></Link>
           </div>
         )}
       </div>

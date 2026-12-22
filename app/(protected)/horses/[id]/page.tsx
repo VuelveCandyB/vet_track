@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { requireUser, canRegisterEuthanasia, isAdmin, isOfficialVet, isTechnician, can, isVaccinatorOnly } from '@/lib/auth'
+import { requireUser, canRegisterEuthanasia, isAdmin, isOfficialVet, isTechnician, can, getUserRoles } from '@/lib/auth'
 import VaccinatorHorseView from '@/components/horses/vaccinator-horse-view'
 import ConfirmDeleteButton from '@/components/admin/confirm-delete-button'
 import { createClient } from '@/lib/supabase/server'
@@ -74,8 +74,15 @@ export default async function HorseDetailPage({
   const { sort = 'desc' } = await searchParams
   const supabase = await createClient()
 
-  // Vaccinator-only users get a minimal view; the full queries below are skipped
-  if (await isVaccinatorOnly(user.id, user.email!)) {
+  // Vacunador puro: vista mínima (solo vacunas), las consultas completas se omiten.
+  // Usuarios con registro de muertes y roles solo de vacunador/muerte: perfil completo
+  // sin medicaciones y con solo las acciones Registrar Vacuna y Registrar Muerte Natural.
+  const userRoles = await getUserRoles(user.id, user.email!)
+  const minimalRoles = ['vaccinator', 'death_registrar']
+  const hasDeathRole = userRoles.includes('death_registrar')
+  const restrictedProfile = hasDeathRole && userRoles.every(r => minimalRoles.includes(r))
+  const vaccinatorOnly = userRoles.length === 1 && userRoles[0] === 'vaccinator'
+  if (vaccinatorOnly) {
     const [horseRes, vaccineTypesRes, vacRes, vetName] = await Promise.all([
       supabase.from('horses').select('*').eq('id', id).single(),
       supabase.from('vaccine_types').select('*').eq('active', true).order('sort_order'),
@@ -90,6 +97,7 @@ export default async function HorseDetailPage({
         vaccinations={(vacRes.data ?? []) as Vaccination[]}
         vetName={vetName}
         today={new Date().toLocaleDateString('en-CA', { timeZone: 'America/Puerto_Rico' })}
+        canNaturalDeath={hasDeathRole}
       />
     )
   }
@@ -100,7 +108,7 @@ export default async function HorseDetailPage({
     horseRes, medsRes, vetlistRes, euthRes,
     drugsRes, vaccineTypesRes, diagRes, treatmentReportsRes, pmfReportsRes, vacRes,
     itemCodesRes, catalogItemsRes, vetName, canEuth, officialVet, isTech, profilesRes,
-    referidosRes, alternatesMicrochipsRes, canManageMicrochip, markingsRes,
+    referidosRes, alternatesMicrochipsRes, canManageMicrochip, markingsRes, canNaturalDeath,
   ] = await Promise.all([
     supabase.from('horses').select('*').eq('id', id).single(),
     supabase.from('medications').select('*').eq('horse_id', id).order('administered_at', { ascending: sort === 'asc' }),
@@ -123,18 +131,25 @@ export default async function HorseDetailPage({
     supabase.from('horse_alternate_microchips').select('*').eq('horse_id', id).order('created_at'),
     can(user, 'horses.microchip_alternate', 'full'),
     supabase.from('horse_markings').select('mark_part_id, text1, text2').eq('horse_id', id),
+    can(user, 'horses.natural_death_modal', 'full'),
   ])
 
   const horse = horseRes.data as Horse
-  const medications = (medsRes.data ?? []) as Medication[]
-  const vetlist = (vetlistRes.data ?? []) as VetlistEntry[]
+  // Tipo de muerte (natural o eutanasia), para diferenciarlo en la cabecera.
+  const { data: muerteRow } = horse.status === 'deceased'
+    ? await supabase.from('muertes').select('tipo, fecha, referencia').eq('horse_id', id).maybeSingle()
+    : { data: null }
+  // Perfil restringido: no se muestran medicaciones, informes ni diagnósticos.
+  const medications = restrictedProfile ? [] : (medsRes.data ?? []) as Medication[]
+  // Perfil restringido: no se muestra historial de vetlist.
+  const vetlist = restrictedProfile ? [] : (vetlistRes.data ?? []) as VetlistEntry[]
 
   const euthanasiaRecord = euthRes.data as EuthanasiaRecord | null
   const drugs = (drugsRes.data ?? []) as Drug[]
   const vaccineTypes = (vaccineTypesRes.data ?? []) as VaccineType[]
-  const diagnosticos = (diagRes.data ?? []) as Diagnostico[]
-  const treatmentReports = (treatmentReportsRes.data ?? []) as (TreatmentReport & { drug?: { nombre: string; categoria?: string; tipo_restriccion?: string } })[]
-  const pmfReports = (pmfReportsRes.data ?? []) as (TreatmentReport & { drug?: { nombre: string; categoria?: string; tipo_restriccion?: string } })[]
+  const diagnosticos = restrictedProfile ? [] : (diagRes.data ?? []) as Diagnostico[]
+  const treatmentReports = restrictedProfile ? [] : (treatmentReportsRes.data ?? []) as (TreatmentReport & { drug?: { nombre: string; categoria?: string; tipo_restriccion?: string } })[]
+  const pmfReports = restrictedProfile ? [] : (pmfReportsRes.data ?? []) as (TreatmentReport & { drug?: { nombre: string; categoria?: string; tipo_restriccion?: string } })[]
   const vaccinations = (vacRes.data ?? []) as Vaccination[]
   const referidos = (referidosRes.data ?? []) as HorseReferido[]
   const activeReferido = referidos.find(r => !r.fecha_resuelto && !r.vetlist_id) ?? null
@@ -214,6 +229,12 @@ export default async function HorseDetailPage({
             <Badge className={`text-xs border ${STATUS_STYLE[horse.status] ?? ''}`}>
               {STATUS_LABEL[horse.status] ?? horse.status}
             </Badge>
+            {muerteRow && (
+              <Badge className="text-xs border bg-zinc-100 text-zinc-800 border-zinc-300"
+                title={[muerteRow.fecha, muerteRow.referencia && `Ref: ${muerteRow.referencia}`].filter(Boolean).join(' · ')}>
+                {muerteRow.tipo === 'natural' ? 'Muerte natural' : 'Eutanasia'}
+              </Badge>
+            )}
             {horse.red_flag && (
               <Badge className="text-xs border bg-red-100 text-red-800 border-red-300">
                 Referido
@@ -271,6 +292,8 @@ export default async function HorseDetailPage({
         vetlistActiva={vetlistActiva}
         activeReferido={activeReferido}
         canEuth={canEuth}
+        canNaturalDeath={canNaturalDeath}
+        restrictedProfile={restrictedProfile}
         isAdmin={userIsAdmin}
         isOfficialVet={officialVet}
         isTechnician={isTech}
@@ -321,7 +344,7 @@ export default async function HorseDetailPage({
                 <AlternateMicrochips
                   horseId={id}
                   alternates={alternateMicrochips}
-                  canManage={canManageMicrochip}
+                  canManage={canManageMicrochip && !restrictedProfile}
                 />
               </div>
             )}
@@ -376,7 +399,7 @@ export default async function HorseDetailPage({
                         <TooltipContent>{(horse as any).categoria}</TooltipContent>
                       </Tooltip>
                     )}
-                    <MarkingsButton markings={markings} />
+                    {!restrictedProfile && <MarkingsButton markings={markings} />}
                   </TooltipProvider>
                 </div>
               </div>
@@ -411,14 +434,18 @@ export default async function HorseDetailPage({
             <h3 className="text-xs font-semibold uppercase tracking-wider mb-4" style={{ color: PALETTE.text.primary }}>
               Resumen Clínico
             </h3>
-            <div className="flex justify-between items-center py-2" style={{ borderBottom: `1px solid ${PALETTE.ui.border}` }}>
-              <span className="text-xs" style={{ color: PALETTE.text.secondary }}>Total Registros</span>
-              <span className="text-2xl font-bold tabular-nums" style={{ color: PALETTE.primary.green }}>{medications.length + treatmentReports.length + diagnosticos.length}</span>
-            </div>
-            <div className="flex justify-between items-center py-2" style={{ borderBottom: `1px solid ${PALETTE.ui.border}` }}>
-              <span className="text-xs" style={{ color: PALETTE.text.secondary }}>Veces en Vetlist</span>
-              <span className="text-lg font-bold tabular-nums" style={{ color: '#d97706' }}>{vetlist.length}</span>
-            </div>
+            {!restrictedProfile && (
+              <>
+                <div className="flex justify-between items-center py-2" style={{ borderBottom: `1px solid ${PALETTE.ui.border}` }}>
+                  <span className="text-xs" style={{ color: PALETTE.text.secondary }}>Total Registros</span>
+                  <span className="text-2xl font-bold tabular-nums" style={{ color: PALETTE.primary.green }}>{medications.length + treatmentReports.length + diagnosticos.length}</span>
+                </div>
+                <div className="flex justify-between items-center py-2" style={{ borderBottom: `1px solid ${PALETTE.ui.border}` }}>
+                  <span className="text-xs" style={{ color: PALETTE.text.secondary }}>Veces en Vetlist</span>
+                  <span className="text-lg font-bold tabular-nums" style={{ color: '#d97706' }}>{vetlist.length}</span>
+                </div>
+              </>
+            )}
             <div className="flex justify-between items-center py-2" style={{ borderBottom: `1px solid ${PALETTE.ui.border}` }}>
               <span className="text-xs" style={{ color: PALETTE.text.secondary }}>Veces Referido</span>
               <span className="text-lg font-bold tabular-nums" style={{ color: '#dc2626' }}>{referidos.length}</span>

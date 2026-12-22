@@ -4,6 +4,7 @@ export function getRoleLabel(role: string): string {
     'official_vet': 'Veterinario Oficial',
     'director': 'Director',
     'euthanasia': 'Personal de Eutanasia',
+    'death_registrar': 'Registro de Muertes',
     'technician': 'Técnico',
     'vaccinator': 'Vacunador',
     'admin': 'Administrador',

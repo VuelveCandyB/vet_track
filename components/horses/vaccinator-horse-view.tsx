@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import VaccinationModal from './vaccination-modal'
 import VaccinationPdfButton from './vaccination-pdf-button'
+import NaturalDeathModal from './natural-death-modal'
 import { STATUS_LABEL } from '@/lib/constants'
 import { PALETTE } from '@/lib/palette'
 import type { Horse, Vaccination, VaccineType } from '@/lib/types'
@@ -14,6 +15,8 @@ interface Props {
   vaccinations: Vaccination[]
   vetName: string
   today: string
+  // Solo para el rol de registro de muertes: agrega la acción de muerte natural.
+  canNaturalDeath?: boolean
 }
 
 function vaccineStatus(vt: VaccineType, lastVac: Vaccination | undefined) {
@@ -27,11 +30,13 @@ function vaccineStatus(vt: VaccineType, lastVac: Vaccination | undefined) {
   return { label: 'Vigente', color: PALETTE.primary.green }
 }
 
-// Minimal horse view for users whose only role is 'vaccinator'.
-// Shows header + vaccine status + the vaccination action; nothing else.
-export default function VaccinatorHorseView({ horse, vaccineTypes, vaccinations, vetName, today }: Props) {
+// Minimal horse view for users whose only role is 'vaccinator' or 'death_registrar'.
+// Shows header + vaccine status + vaccination action (+ natural death action for death_registrar); nothing else.
+export default function VaccinatorHorseView({ horse, vaccineTypes, vaccinations, vetName, today, canNaturalDeath = false }: Props) {
   const [open, setOpen] = useState(false)
+  const [openDeath, setOpenDeath] = useState(false)
   const router = useRouter()
+  const isDead = horse.status === 'deceased'
 
   const age = horse.birth_date ? `${new Date().getFullYear() - new Date(horse.birth_date).getFullYear()} años` : '—'
 
@@ -64,14 +69,24 @@ export default function VaccinatorHorseView({ horse, vaccineTypes, vaccinations,
       </div>
 
       <div className="rounded-lg p-6" style={{ background: PALETTE.background.white, border: `1px solid ${PALETTE.ui.border}` }}>
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-4 gap-2">
           <h2 className="text-base font-semibold" style={{ color: PALETTE.text.dark }}>Vacunas</h2>
-          <Button
-            onClick={() => setOpen(true)}
-            className="text-sm font-semibold min-w-fit"
-            style={{ background: PALETTE.primary.green, color: '#FFFFFF' }}>
-            Registrar Vacuna
-          </Button>
+          <div className="flex gap-2">
+            {canNaturalDeath && !isDead && (
+              <Button
+                onClick={() => setOpenDeath(true)}
+                className="text-sm font-semibold min-w-fit"
+                style={{ background: PALETTE.primary.green, color: '#FFFFFF' }}>
+                Registrar Muerte Natural
+              </Button>
+            )}
+            <Button
+              onClick={() => setOpen(true)}
+              className="text-sm font-semibold min-w-fit"
+              style={{ background: PALETTE.primary.green, color: '#FFFFFF' }}>
+              Registrar Vacuna
+            </Button>
+          </div>
         </div>
 
         {vaccineTypes.length === 0 ? (
@@ -107,6 +122,15 @@ export default function VaccinatorHorseView({ horse, vaccineTypes, vaccinations,
         today={today}
         vaccineTypes={vaccineTypes}
       />
+      {canNaturalDeath && (
+        <NaturalDeathModal
+          open={openDeath}
+          onClose={() => { setOpenDeath(false); router.refresh() }}
+          horseId={horse.id}
+          horseName={horse.name}
+          today={today}
+        />
+      )}
     </div>
   )
 }
